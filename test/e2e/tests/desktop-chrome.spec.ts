@@ -74,7 +74,12 @@ test.describe('Desktop chrome invariants', () => {
       const copy = await box('#branchContext .header-copy-path');
       const right = await box('.header-right');
       expect(copy.x + copy.width).toBeLessThanOrEqual(chip.x + chip.width);
-      expect(chip.x + chip.width).toBeLessThanOrEqual(right.x);
+      // The controls sit after the chip, or on a row of their own when the
+      // header wraps.
+      const beside = chip.x + chip.width <= right.x;
+      const below = chip.y + chip.height <= right.y;
+      expect(beside || below).toBe(true);
+      expect(right.x + right.width).toBeLessThanOrEqual(1000);
     }).toPass();
     // The viewed count stays on one line (it wrapped at this width before).
     const viewed = await box('.viewed-count');

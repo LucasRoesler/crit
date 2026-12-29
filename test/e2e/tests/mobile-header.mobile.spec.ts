@@ -42,10 +42,12 @@ test.describe('Header on a phone', () => {
     }));
     expect(scroll.scroll).toBeLessThanOrEqual(scroll.client);
 
-    // The actions sit to the right of the logo, not under it.
-    const logo = await rect(page.locator('.header-title'));
-    const finish = await rect(page.locator('#responseControl'));
-    expect(finish.left).toBeGreaterThan(logo.right);
+    // The actions sit beside the left block: to its right, sharing its rows.
+    const left = await rect(page.locator('.header-left'));
+    const right = await rect(page.locator('.header-right'));
+    expect(right.left).toBeGreaterThanOrEqual(left.right);
+    expect(right.top).toBeLessThan(left.bottom);
+    expect(right.bottom).toBeGreaterThan(left.top);
     await expect(page.locator('#finishBtn')).toBeInViewport({ ratio: 1 });
   });
 
@@ -69,5 +71,7 @@ test.describe('Header on a phone', () => {
     expect(lineRef.height).toBeLessThan(24);
     expect(Math.abs(time.top - lineRef.top)).toBeLessThan(6);
     expect(actions.left).toBeGreaterThanOrEqual(Math.max(author.right, time.right));
+    expect(actions.top).toBeLessThan(time.bottom);
+    expect(actions.bottom).toBeGreaterThan(author.top);
   });
 });

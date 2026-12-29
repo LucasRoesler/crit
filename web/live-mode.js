@@ -169,11 +169,21 @@
     // this the comments-panel + sidebar-resize-handle's sticky offsets fall
     // back to a hard-coded 49px and the resizer's hit area drifts off the
     // panel boundary in some viewports.
+    // The header grows when its controls wrap onto a second row, so keep
+    // the variables in step with it.
     var headerEl = document.querySelector('.header');
     if (headerEl) {
-      var hh = headerEl.getBoundingClientRect().height;
-      document.documentElement.style.setProperty('--header-height', hh + 'px');
-      document.documentElement.style.setProperty('--crit-header-height', hh + 'px');
+      var syncHeaderHeight = function () {
+        var hh = headerEl.getBoundingClientRect().height;
+        document.documentElement.style.setProperty('--header-height', hh + 'px');
+        document.documentElement.style.setProperty('--crit-header-height', hh + 'px');
+      };
+      syncHeaderHeight();
+      if (typeof ResizeObserver === 'function') {
+        new ResizeObserver(syncHeaderHeight).observe(headerEl);
+      } else {
+        window.addEventListener('resize', syncHeaderHeight);
+      }
     }
 
     // --- Header-right: viewport toggle + mode toggle + round counter ---
