@@ -1,4 +1,4 @@
-import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
+import { test, expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { clearAllLivePins, enterPinMode, getIframe } from './livemode-helpers';
 
 // A lone Excalidraw scene in preview mode (`crit arch.excalidraw`): the
@@ -149,5 +149,109 @@ test.describe('Excalidraw canvas preview', () => {
     // Space on a toolbar button presses it rather than starting a pan.
     await canvas.getByRole('button', { name: 'Zoom in' }).press('Space');
     await expect(canvas.locator('#crit-canvas-zoom')).toHaveText('156%');
+  });
+});
+
+test.describe('Preview on a phone', () => {
+  test.use({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true });
+
+  async function expectTouchTarget(button: Locator) {
+    await expect(button).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => button.evaluate(el => {
+      const { width, height } = el.getBoundingClientRect();
+      return Math.min(width, height);
+    })).toBeGreaterThanOrEqual(44);
+  }
+
+  async function tapButton(button: Locator) {
+    await expectTouchTarget(button);
+    await button.tap();
+  }
+
+  test.beforeEach(async ({ request }) => {
+    await clearAllLivePins(request);
+  });
+
+  test('mode and size buttons stay in reach when the header wraps', async ({ page }) => {
+    await openCanvas(page);
+    for (const mode of ['navigate', 'pin']) {
+      const button = page.locator(`#liveModeToggle [data-mode="${mode}"]`);
+      await tapButton(button);
+      await expect(button).toHaveAttribute('aria-pressed', 'true');
+    }
+
+    const frame = page.locator('#critLiveFrame');
+    const viewportWidth = page.viewportSize()!.width;
+    const sizes = { mobile: 390, tablet: 768, desktop: 1280, fit: viewportWidth - 32 };
+    for (const [size, width] of Object.entries(sizes)) {
+      const button = page.locator(`#liveViewportToggle [data-viewport="${size}"]`);
+      await tapButton(button);
+      await expect(button).toHaveAttribute('aria-pressed', 'true');
+      await expect(frame).toHaveCSS('width', width + 'px');
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewportWidth);
+    }
+    for (const id of ['commentCount', 'settingsToggle', 'shareBtn', 'finishBtn']) {
+      await expectTouchTarget(page.locator('#' + id));
+    }
+
+    const height = await frame.evaluate(el => el.clientHeight);
+    await tapButton(page.locator('.comments-panel-close'));
+    await expect.poll(() => frame.evaluate(el => el.clientHeight)).toBeGreaterThan(height);
+  });
+
+  test('comment filters and actions stay tappable after resizing', async ({ page }) => {
+    await openCanvas(page);
+    await getIframe(page).locator('#excalidraw-db').tap();
+    await saveComment(page, 'Name the table');
+    const filter = page.locator('#commentsFilterPill [data-filter="open"]');
+    await filter.scrollIntoViewIfNeeded();
+    await tapButton(filter);
+    await expect(filter).toHaveAttribute('aria-checked', 'true');
+    const expand = page.locator('#commentsPanelExpandAll');
+    await tapButton(expand);
+    await expect(expand).toHaveAttribute('aria-pressed', 'true');
+
+    await page.setViewportSize({ width: 901, height: 800 });
+    await expect(page.locator('#commentsPanelResizer')).toBeVisible();
+    for (const [action, width] of [['edit', 820], ['reply', 360]] as const) {
+      await page.setViewportSize({ width, height: 800 });
+      const button = page.locator(`button.crit-live-comment-${action}`);
+      await button.scrollIntoViewIfNeeded();
+      await tapButton(button);
+      const input = page.locator(`.crit-live-${action}-textarea`);
+      await expect(input).toHaveCSS('font-size', '16px');
+      const cancel = page.locator(`.crit-live-${action}-cancel`);
+      await cancel.scrollIntoViewIfNeeded();
+      await tapButton(cancel);
+      await expect(input).toBeHidden();
+    }
+  });
+
+  test('tapping a shape reopens comments with the form in reach', async ({ page, request }) => {
+    await openCanvas(page);
+    const panel = page.locator('#commentsPanel');
+    await expect(panel).toBeInViewport({ ratio: 1 });
+    await tapButton(page.locator('#commentCount'));
+    await expect(panel).toBeHidden();
+    const canvas = getIframe(page);
+    await canvas.locator('#excalidraw-db').tap();
+    const input = page.locator('.crit-live-composer-body');
+    await expect(input).toHaveCSS('font-size', '16px');
+    await input.fill('Name the table');
+    const save = page.locator('.crit-live-composer-save');
+    await save.scrollIntoViewIfNeeded();
+    await tapButton(save);
+    await expect.poll(() => pinnedElements(request)).toEqual([['#excalidraw-db', 'ellipse "Orders DB"']]);
+
+    await openCanvas(page);
+    await expect(canvas.locator('.crit-live-marker')).toHaveCount(1);
+    await canvas.locator('#excalidraw-auth').tap();
+    await input.fill('Another\ncomment\non several\nlines');
+    await page.setViewportSize({ width: 360, height: 480 });
+    const cancel = page.locator('.crit-live-composer-cancel');
+    await cancel.scrollIntoViewIfNeeded();
+    await tapButton(cancel);
+    await expect(input).toBeHidden();
+    await expect(page.locator('#commentsPanelCountBadge')).toHaveText('1');
   });
 });

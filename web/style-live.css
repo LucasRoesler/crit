@@ -373,9 +373,82 @@ html[data-theme="light"] .crit-mode-live {
 }
 
 @media (max-width: 900px) {
+  .crit-mode-live .header-left {
+    display: flex;
+    min-width: 0;
+    flex-basis: 100%;
+  }
+  .crit-mode-live #liveRouteName {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .crit-mode-live .main-layout {
     flex-direction: column;
+    min-height: 0;
+    height: calc(100dvh - var(--crit-header-height, 56px));
   }
+  .crit-mode-live #commentsPanelResizer,
+  .crit-mode-live .comments-panel-hidden {
+    display: none !important;
+  }
+  .crit-mode-live .comments-panel {
+    position: static;
+    /* The desktop resizer restores the saved width inline. */
+    width: 100% !important;
+    height: 50%;
+    border-left: 0;
+    border-top: 1px solid var(--crit-border);
+    overflow-y: auto;
+  }
+  .crit-mode-live .comments-panel-header-row2 {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  /* The comment form sits outside the list. Both scroll with the panel. */
+  .crit-mode-live .comments-panel-body {
+    flex: 1 0 auto;
+    overflow: visible;
+  }
+}
+
+@media (max-width: 768px) {
+  /* Code review hides these shared toggle classes on phones. */
+  .crit-mode-live #liveViewportToggle,
+  .crit-mode-live #liveModeToggle {
+    display: inline-flex !important;
+    flex: 1 0 auto;
+  }
+  .crit-mode-live .header-right .toggle-btn { flex-grow: 1; }
+}
+
+@media (max-width: 768px), (pointer: coarse) {
+  .crit-mode-live .crit-live-composer-body,
+  .crit-mode-live .crit-live-reply-textarea,
+  .crit-mode-live .crit-live-edit-textarea { font-size: 16px; }
+}
+
+@media (pointer: coarse) {
+  .crit-mode-live .header-right .toggle-btn,
+  .crit-mode-live #shareBtn,
+  .crit-mode-live .crit-live-context-dismiss,
+  .crit-mode-live .comments-panel button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .crit-mode-live .comments-filter-toggle .toggle-btn { padding-inline: 6px; }
+  .crit-mode-live .comment-header { flex-wrap: wrap; }
+  .crit-mode-live .comment-actions { margin-left: auto; }
+  .crit-mode-live .comment-collapse-btn { justify-content: center; }
+}
+
+@media (max-width: 768px) and (pointer: coarse) {
+  .crit-mode-live .comment-header-left {
+    padding-left: 46px;
+    min-height: 44px;
+  }
+  .crit-mode-live .comment-header-left > .comment-collapse-btn { top: 0; }
 }
 
 /* ============================================================

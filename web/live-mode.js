@@ -156,34 +156,30 @@
     // .main-layout. The existing .comments-panel is reused for the
     // live-mode comment list (R5).
 
-    // Reveal the comments-panel (existing markup is hidden by default).
     var commentsPanel = document.getElementById('commentsPanel');
-    if (commentsPanel) {
-      commentsPanel.classList.remove('comments-panel-hidden');
-      var cw = commentsPanel.getBoundingClientRect().width;
-      if (cw > 0) document.body.style.setProperty('--comments-panel-width', cw + 'px');
-    }
-
-    // Sync --header-height + --crit-header-height to the live header height.
-    // app.js does this for code-review but doesn't run on /live, so without
-    // this the comments-panel + sidebar-resize-handle's sticky offsets fall
-    // back to a hard-coded 49px and the resizer's hit area drifts off the
-    // panel boundary in some viewports.
-    // The header grows when its controls wrap onto a second row, so keep
-    // the variables in step with it.
+    if (commentsPanel) commentsPanel.classList.remove('comments-panel-hidden');
     var headerEl = document.querySelector('.header');
-    if (headerEl) {
-      var syncHeaderHeight = function () {
+
+    // Wrapping changes the header height. The desktop sidebar must slide
+    // by its own width even if the user closed it on a phone.
+    function syncLayoutSize() {
+      if (headerEl) {
         var hh = headerEl.getBoundingClientRect().height;
         document.documentElement.style.setProperty('--header-height', hh + 'px');
         document.documentElement.style.setProperty('--crit-header-height', hh + 'px');
-      };
-      syncHeaderHeight();
-      if (typeof ResizeObserver === 'function') {
-        new ResizeObserver(syncHeaderHeight).observe(headerEl);
-      } else {
-        window.addEventListener('resize', syncHeaderHeight);
       }
+      if (commentsPanel) {
+        var cw = commentsPanel.getBoundingClientRect().width;
+        if (cw > 0) document.body.style.setProperty('--comments-panel-width', cw + 'px');
+      }
+    }
+    syncLayoutSize();
+    if (typeof ResizeObserver === 'function') {
+      var layoutObserver = new ResizeObserver(syncLayoutSize);
+      if (headerEl) layoutObserver.observe(headerEl);
+      if (commentsPanel) layoutObserver.observe(commentsPanel);
+    } else {
+      window.addEventListener('resize', syncLayoutSize);
     }
 
     // --- Header-right: viewport toggle + mode toggle + round counter ---

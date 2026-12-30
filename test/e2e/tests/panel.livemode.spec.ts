@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import {
   clearAllLivePins,
+  getIframe,
   openPinComposer,
   waitForAgentReady,
 } from './livemode-helpers';
@@ -342,5 +343,50 @@ test.describe('live-mode comments panel — M18 reply composer', () => {
     const rowWrap = page.locator('#commentsPanelBody .crit-live-comment-row-wrap').first();
     await rowWrap.locator('.crit-live-reply-textarea').press('Escape');
     await expect(rowWrap.locator('.crit-live-reply-composer')).toHaveCount(0);
+  });
+});
+
+test.describe('Live comments on narrow screens', () => {
+  test.use({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true });
+
+  test.beforeEach(async ({ request }) => {
+    await clearAllLivePins(request);
+  });
+
+  test('stacking the panel preserves the preview and the saved desktop width', async ({ page, context, baseURL }) => {
+    await context.addCookies([{
+      name: 'crit-settings',
+      value: encodeURIComponent(JSON.stringify({ live_commentsPanelWidth: 540, live_viewport: 'fit' })),
+      url: baseURL!,
+    }]);
+    await waitForAgentReady(page);
+    const panel = page.locator('#commentsPanel');
+    const pane = page.locator('#critLivePane');
+    const divider = page.locator('#commentsPanelResizer');
+    const toggle = page.locator('#commentCount');
+    const paneFraction = () => pane.evaluate(el => el.clientHeight / el.parentElement!.clientHeight);
+    for (const width of [320, 390, 600, 768, 769, 900]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect(panel).toHaveCSS('width', width + 'px');
+      await expect(divider).toBeHidden();
+      await expect.poll(paneFraction).toBeCloseTo(0.5);
+      await expect(page.locator('#liveModeToggle')).toBeInViewport({ ratio: 1 });
+      await expect(page.locator('#liveViewportToggle')).toBeInViewport({ ratio: 1 });
+      await toggle.tap();
+      await expect.poll(paneFraction).toBe(1);
+      await toggle.tap();
+    }
+    await page.setViewportSize({ width: 360, height: 800 });
+    await toggle.tap();
+    await expect(panel).toBeHidden();
+    await page.setViewportSize({ width: 901, height: 800 });
+    await expect(pane).toHaveCSS('width', '901px');
+    await toggle.tap();
+    await expect(panel).toHaveCSS('width', '540px');
+    await expect(divider).toBeVisible();
+    await page.setViewportSize({ width: 360, height: 800 });
+    await expect(panel).toHaveCSS('width', '360px');
+    await getIframe(page).locator('#title').tap();
+    await expect(page.locator('.crit-live-composer-body')).toBeFocused();
   });
 });
