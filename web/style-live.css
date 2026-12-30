@@ -421,6 +421,9 @@ html[data-theme="light"] .crit-mode-live {
     flex: 1 0 auto;
   }
   .crit-mode-live .header-right .toggle-btn { flex-grow: 1; }
+}
+
+@media (max-width: 768px), (pointer: coarse) {
   .crit-mode-live .crit-live-composer-body,
   .crit-mode-live .crit-live-reply-textarea,
   .crit-mode-live .crit-live-edit-textarea { font-size: 16px; }
@@ -428,11 +431,24 @@ html[data-theme="light"] .crit-mode-live {
 
 @media (pointer: coarse) {
   .crit-mode-live .header-right .toggle-btn,
-  .crit-mode-live .comments-panel-close,
-  .crit-live-composer-actions .btn {
+  .crit-mode-live #shareBtn,
+  .crit-mode-live .crit-live-context-dismiss,
+  .crit-mode-live .comments-panel button {
     min-width: 44px;
     min-height: 44px;
   }
+  .crit-mode-live .comments-filter-toggle .toggle-btn { padding-inline: 6px; }
+  .crit-mode-live .comment-header { flex-wrap: wrap; }
+  .crit-mode-live .comment-actions { margin-left: auto; }
+  .crit-mode-live .comment-collapse-btn { justify-content: center; }
+}
+
+@media (max-width: 768px) and (pointer: coarse) {
+  .crit-mode-live .comment-header-left {
+    padding-left: 46px;
+    min-height: 44px;
+  }
+  .crit-mode-live .comment-header-left > .comment-collapse-btn { top: 0; }
 }
 
 /* ============================================================

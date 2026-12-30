@@ -155,12 +155,16 @@ test.describe('Excalidraw canvas preview', () => {
 test.describe('Preview on a phone', () => {
   test.use({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true });
 
-  async function tapButton(button: Locator) {
+  async function expectTouchTarget(button: Locator) {
     await expect(button).toBeInViewport({ ratio: 1 });
     await expect.poll(() => button.evaluate(el => {
       const { width, height } = el.getBoundingClientRect();
       return Math.min(width, height);
     })).toBeGreaterThanOrEqual(44);
+  }
+
+  async function tapButton(button: Locator) {
+    await expectTouchTarget(button);
     await button.tap();
   }
 
@@ -177,20 +181,50 @@ test.describe('Preview on a phone', () => {
     }
 
     const frame = page.locator('#critLiveFrame');
-    for (const [size, width] of Object.entries({ mobile: 390, tablet: 768, desktop: 1280, fit: 328 })) {
+    const viewportWidth = page.viewportSize()!.width;
+    const sizes = { mobile: 390, tablet: 768, desktop: 1280, fit: viewportWidth - 32 };
+    for (const [size, width] of Object.entries(sizes)) {
       const button = page.locator(`#liveViewportToggle [data-viewport="${size}"]`);
       await tapButton(button);
       await expect(button).toHaveAttribute('aria-pressed', 'true');
       await expect(frame).toHaveCSS('width', width + 'px');
-      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewportWidth);
     }
     for (const id of ['commentCount', 'settingsToggle', 'shareBtn', 'finishBtn']) {
-      await expect(page.locator('#' + id)).toBeInViewport({ ratio: 1 });
+      await expectTouchTarget(page.locator('#' + id));
     }
 
     const height = await frame.evaluate(el => el.clientHeight);
     await tapButton(page.locator('.comments-panel-close'));
     await expect.poll(() => frame.evaluate(el => el.clientHeight)).toBeGreaterThan(height);
+  });
+
+  test('comment filters and actions stay tappable after resizing', async ({ page }) => {
+    await openCanvas(page);
+    await getIframe(page).locator('#excalidraw-db').tap();
+    await saveComment(page, 'Name the table');
+    const filter = page.locator('#commentsFilterPill [data-filter="open"]');
+    await filter.scrollIntoViewIfNeeded();
+    await tapButton(filter);
+    await expect(filter).toHaveAttribute('aria-checked', 'true');
+    const expand = page.locator('#commentsPanelExpandAll');
+    await tapButton(expand);
+    await expect(expand).toHaveAttribute('aria-pressed', 'true');
+
+    await page.setViewportSize({ width: 901, height: 800 });
+    await expect(page.locator('#commentsPanelResizer')).toBeVisible();
+    for (const [action, width] of [['edit', 820], ['reply', 360]] as const) {
+      await page.setViewportSize({ width, height: 800 });
+      const button = page.locator(`button.crit-live-comment-${action}`);
+      await button.scrollIntoViewIfNeeded();
+      await tapButton(button);
+      const input = page.locator(`.crit-live-${action}-textarea`);
+      await expect(input).toHaveCSS('font-size', '16px');
+      const cancel = page.locator(`.crit-live-${action}-cancel`);
+      await cancel.scrollIntoViewIfNeeded();
+      await tapButton(cancel);
+      await expect(input).toBeHidden();
+    }
   });
 
   test('tapping a shape reopens comments with the form in reach', async ({ page, request }) => {
