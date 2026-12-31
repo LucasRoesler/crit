@@ -299,23 +299,56 @@ func TestWatchGit_RoundCompleteWhileBackstopRuns(t *testing.T) {
 
 // One edit seen by both signals counts once.
 func TestWatchGit_NoDoubleCount(t *testing.T) {
-	dir := setupFeatRepo(t)
-	t.Chdir(dir)
-	vc := &countingVCS{VCS: &vcs.GitVCS{}}
-	s := newGitWatchSession(dir, vc, "file.go")
-	s.BrowserConnect()
-	startWatcher(t, s.watchGit)
+	// A concurrent tick can observe the empty file between truncation and
+	// the write. Drive both event orders after the write completes.
+	for _, tt := range []struct {
+		name      string
+		tickFirst bool
+	}{
+		{"stat first", true},
+		{"git status first", false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := setupFeatRepo(t)
+			t.Chdir(dir)
+			s := newGitWatchSession(dir, &vcs.GitVCS{}, "file.go")
+			s.BrowserConnect()
+			w := newGitWatcher(s)
+			defer w.close()
+			finishFingerprint := func() {
+				t.Helper()
+				if !w.inFlight {
+					t.Fatal("git status did not start")
+				}
+				w.handleFingerprint(<-w.results)
+			}
 
-	s.setWaitingForAgent(true)
-	waitUntil(t, "baseline", func() bool { return vc.calls.Load() >= 1 })
+			s.setWaitingForAgent(true)
+			w.tick()
+			finishFingerprint()
+			before := w.fpBase
 
-	// Changes both the file's stat and `git status` (clean -> " M").
-	writeFile(t, filepath.Join(dir, "file.go"), "package main\n\n// edited\n")
-	waitUntil(t, "edit", func() bool { return s.GetPendingEdits() > 0 })
-	after := vc.calls.Load()
-	waitUntil(t, "more backstop runs", func() bool { return vc.calls.Load() >= after+2 })
-	if got := s.GetPendingEdits(); got != 1 {
-		t.Errorf("edits = %d, want 1", got)
+			writeFile(t, filepath.Join(dir, "file.go"), "package main\n\n// edited\n")
+			if tt.tickFirst {
+				w.tick()
+				if got := s.GetPendingEdits(); got != 1 {
+					t.Fatalf("after stat: edits = %d, want 1", got)
+				}
+			}
+			w.startFingerprint()
+			finishFingerprint()
+			if w.fpBase == before {
+				t.Fatal("git status did not see the edit")
+			}
+
+			// Neither the next tick nor a repeat git status should count it again.
+			w.tick()
+			w.startFingerprint()
+			finishFingerprint()
+			if got := s.GetPendingEdits(); got != 1 {
+				t.Errorf("edits = %d, want 1", got)
+			}
+		})
 	}
 }
 
